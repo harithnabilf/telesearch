@@ -1,6 +1,8 @@
-﻿# TeleSearch
+# TeleSearch
 
 An AI-powered real estate listing extraction and search application. TeleSearch monitors Telegram channels and chat groups, automatically parses unstructured property posts into structured data using Google Gemini AI, and provides a web dashboard to filter, search, and manage property leads.
+
+![TeleSearch Dashboard](pics.png)
 
 ---
 
