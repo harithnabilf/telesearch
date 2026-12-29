@@ -10,7 +10,8 @@ The picture shows the demo. All names, numbers and listings in it are made up.
 
 Property agents post in Telegram groups in many different styles. TeleSearch finds the posts for a place, and Google Gemini reads each one and fills in a row: price, type, location, bedrooms, size, tenure and contact.
 
-- Finds a place however it is written. "Sek 7", "Section 7" and "Seksyen 7" are the same. "Seksyen 17" is not.
+- Knows common spellings. "Sek 7", "Section 7" and "Seksyen 7" are the same, and so are "Tmn Sri Muda" and "Taman Seri Muda". "Seksyen 17" is another place.
+- Also finds words from the post, such as "terrace Seksyen 7" or a university nearby.
 - Shows saved listings at once, then adds new ones while it reads Telegram. You can stop it at any time.
 - Filters by sale or rent, price, bedrooms and property type. Sorts by any main column.
 - Opens the original post or a WhatsApp chat from each row.
@@ -79,10 +80,12 @@ You do not need any environment variables. If you set one, it wins over the valu
 
 1. The page shows the listings that are already saved for the place.
 2. TeleSearch searches Telegram for each common spelling of the place.
-3. It drops reposts, "want to buy" ads, lists of links and posts about other places.
+3. It drops reposts, clear "want to buy" ads, lists of links and posts about other places.
 4. It skips posts it has read before, including posts that were not a listing.
-5. It sends the rest to Gemini, 8 posts in one request. If an answer is missing or broken, it asks once more for those posts only.
-6. It cleans up the answers and saves them. "RM 455k" becomes 455000, and 012-000 0001 becomes 60120000001. New rows appear on the page.
+5. It sends the rest to Gemini, 8 posts in one request. If an answer is missing or broken, it asks once more for those posts only. When the limit per minute is reached, the page shows how long it waits.
+6. It cleans up each answer and saves it at once. "RM 455k" becomes 455000, and 012-000 0001 becomes 60120000001. New rows appear on the page.
+
+One post can offer homes in several places. All of them are saved, but the table shows only those in the place you searched for. The summary counts the others.
 
 If something goes wrong, the page says what happened. For example, it tells you how long Telegram wants you to wait, or that the daily limit of your Gemini key is used up. What was read so far stays saved.
 
