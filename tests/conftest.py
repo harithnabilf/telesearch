@@ -61,7 +61,9 @@ class FakeExtractor:
         self.answers: dict[str, list[Listing] | None] = {}  # None: could not be read
         self.texts: list[str] = []
         self.error: Exception | None = None
+        self.good_requests = 0  # how many requests are answered before `error`
         self.hold = False
+        self.waiting = 0
 
     async def check(self):
         if self.error:
@@ -71,11 +73,15 @@ class FakeExtractor:
         self.texts += texts
         while self.hold:
             await asyncio.sleep(0.01)
-        if self.error:
+        if self.error and not self.good_requests:
             raise self.error
+        self.good_requests -= 1
         answers = {number: self.answers.get(text, [make_listing()]) for number, text in enumerate(texts)}
         listings = {number: found for number, found in answers.items() if found is not None}
         return Reading(listings, requests=1, input_tokens=100, output_tokens=10)
+
+    def seconds_to_wait(self):
+        return self.waiting
 
     async def close(self):
         pass

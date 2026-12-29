@@ -131,9 +131,12 @@ function drawEmpty() {
         : "Choose Search to look on Telegram.";
   } else if (total === 0) {
     title = `No listings for ${state.query}`;
-    text = state.demo
-      ? "The demo only has a few places in Shah Alam."
-      : "Try a shorter name, such as only the section or the building.";
+    const elsewhere = state.job.elsewhere;
+    text = elsewhere
+      ? `The posts that mention it have ${count(elsewhere, "listing")}, but in other places.`
+      : state.demo
+        ? "The demo only has a few places in Shah Alam."
+        : "Try a shorter name, such as only the section or the building.";
   }
   find("empty").hidden = !title;
   find("empty-title").textContent = title;
@@ -180,22 +183,25 @@ function drawJob() {
   const job = state.job;
   const running = job?.state === "running";
   find("progress").hidden = !running;
-  find("summary").hidden = !job || running || job.state === "failed";
+  find("summary").hidden = !job || running || (job.state === "failed" && !job.found);
   if (!job) return;
 
   if (running) {
     const reading = job.step === "reading";
+    const done = job.read + job.unread;
+    // The free Gemini limit can hold requests back for up to a minute.
+    const waiting = job.waiting > 2 ? `. Waiting for Gemini, about ${job.waiting} s` : "";
     find("progress-text").textContent = reading
-      ? `Reading ${numbersOf(job)} new posts`
+      ? `Reading ${done} of ${job.to_read} new posts${waiting}`
       : `Searching Telegram. ${count(job.found, "post")} found so far`;
     const bar = find("progress-bar");
     if (reading && job.to_read) {
       bar.max = job.to_read;
-      bar.value = job.read;
+      bar.value = done;
     } else {
       bar.removeAttribute("value"); // length not known yet
     }
-    announce(reading ? `Reading ${job.to_read} new posts` : "Searching Telegram");
+    announce(!reading ? "Searching Telegram" : waiting ? "Waiting for Gemini" : `Reading ${job.to_read} new posts`);
     return;
   }
 
@@ -203,14 +209,14 @@ function drawJob() {
     const partly = job.state === "done" ? " Some posts may be missing from this list." : "";
     showProblem(new ApiError(job.problem.message + partly, job.problem.code));
   }
-  const ending = job.state === "cancelled" ? "Search stopped. What was read is saved." : `Searched Telegram in ${Math.max(1, Math.round(job.seconds))} s.`;
+  const ending = {
+    cancelled: "Search stopped. What was read is saved.",
+    failed: "The search did not finish.",
+    done: `Searched Telegram in ${Math.max(1, Math.round(job.seconds))} s.`,
+  }[job.state];
   find("summary-text").textContent = `${ending} ${count(job.found, "post")} found, ${count(job.new_listings, "new listing")}.`;
   drawSummaryDetails(job);
   announce(job.state === "failed" ? "" : find("summary-text").textContent);
-}
-
-function numbersOf(job) {
-  return `${Math.min(job.read, job.to_read)} of ${job.to_read}`;
 }
 
 function drawSummaryDetails(job) {
@@ -221,6 +227,7 @@ function drawSummaryDetails(job) {
     ["Already read in an earlier search", job.saved],
     ["Read now", job.read],
     ["Turned out not to be a listing", job.not_listings],
+    ["Listings in other places, not shown", job.elsewhere],
     ["Could not be read, tried again next time", job.unread],
     ["Gemini requests", job.requests],
     ["Gemini tokens", `${job.input_tokens.toLocaleString("en")} in, ${job.output_tokens.toLocaleString("en")} out`],

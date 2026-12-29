@@ -46,6 +46,9 @@ class DemoExtractor:
         listings = {number: self._answers[text] for number, text in enumerate(texts)}
         return Reading(listings, requests=1, input_tokens=1100 + 160 * len(texts), output_tokens=130 * len(texts))
 
+    def seconds_to_wait(self) -> int:
+        return 0
+
     async def close(self) -> None:
         pass
 
@@ -82,6 +85,6 @@ def open_demo(folder: Path) -> Backend:
     with backend.sessions.begin() as session:
         for post in oldest_first:
             if post.posted_at < datetime.now(UTC) - timedelta(days=SAVED_AFTER_DAYS):
-                if not store.is_saved(session, post):
-                    store.save_reading(session, post, answers[post.text])
+                if not store.find_saved(session, post):
+                    store.save_reading(session, backend.places, post, answers[post.text])
     return backend

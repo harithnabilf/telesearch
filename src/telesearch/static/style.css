@@ -360,11 +360,14 @@ td { padding: 9px 10px; border-top: 1px solid var(--line); vertical-align: top; 
   .cell-beds, .cell-baths, .cell-size { grid-row: 4; }
   .unit { display: inline; }
   .listing .cell-size { grid-column: 3 / 6; }
+  /* A shop or a piece of land has no beds or baths in front of its size. */
+  .listing .cell-beds.missing + .cell-baths.missing + .cell-size { grid-column: 1 / 6; }
   .cell-size, .cell-tenure { display: flex; gap: 8px; }
   .listing .cell-tenure { grid-area: 5 / 1 / 6 / 6; }
   .listing .cell-contact, .listing .cell-posted { margin-top: 8px; }
   .listing .cell-contact { grid-area: 6 / 1 / 7 / 4; min-width: 140px; }
   .listing .cell-posted { grid-area: 6 / 4 / 7 / 6; }
+  .listing .cell-contact.missing + .cell-posted { grid-column: 1 / 6; }
   .cell-status { grid-area: 7 / 1 / 8 / 4; }
   .cell-expand { grid-area: 7 / 4 / 8 / 6; width: auto; }
   .listing .icon-button { margin-top: 0; }

@@ -3,6 +3,8 @@
 import asyncio
 import json
 import logging
+import math
+import re
 import time
 from collections import deque
 from dataclasses import dataclass, field
@@ -67,7 +69,7 @@ bedrooms "3+1", location "Residensi Contoh, Seksyen 7, Shah Alam".
 
 
 class PostAnswer(BaseModel):
-    """The shape of one entry in the answer."""
+    """The shape of one entry in the answer, for the schema sent to Gemini."""
 
     post: int
     listings: list[Listing]
@@ -78,7 +80,7 @@ ANSWER_SCHEMA = TypeAdapter(list[PostAnswer]).json_schema()
 
 @dataclass
 class Reading:
-    """The result of one batch. A post missing from `listings` could not be read."""
+    """The answer to one request. A post missing from `listings` could not be read."""
 
     listings: dict[int, list[Listing]] = field(default_factory=dict)
     requests: int = 0
@@ -90,7 +92,11 @@ class Extractor(Protocol):
     async def check(self) -> None:
         """Raise TeleSearchError if the key or the model does not work."""
 
-    async def read(self, texts: list[str]) -> Reading: ...
+    async def read(self, texts: list[str]) -> Reading:
+        """Read a few posts with one request."""
+
+    def seconds_to_wait(self) -> int:
+        """How long requests are being held back, or 0. The page shows it."""
 
     async def close(self) -> None: ...
 
@@ -102,12 +108,27 @@ class RateLimiter:
         self.per_minute = per_minute
         self._calls: deque[float] = deque()
         self._lock = asyncio.Lock()
+        self._pauses: list[float] = []  # when each pause ends
 
     async def wait(self) -> None:
         async with self._lock:
             if len(self._calls) >= self.per_minute:
-                await asyncio.sleep(max(0, 60 - (time.monotonic() - self._calls.popleft())))
+                await self.pause(max(0, 60 - (time.monotonic() - self._calls[0])))
+                # Only now, because a cancelled wait must not free a place.
+                self._calls.popleft()
             self._calls.append(time.monotonic())
+
+    async def pause(self, seconds: float) -> None:
+        end = time.monotonic() + seconds
+        self._pauses.append(end)
+        try:
+            await asyncio.sleep(seconds)
+        finally:
+            self._pauses.remove(end)
+
+    def seconds_left(self) -> int:
+        """Seconds until the first pause ends, or 0 if nothing waits."""
+        return max(0, math.ceil(min(self._pauses) - time.monotonic())) if self._pauses else 0
 
 
 class GeminiExtractor:
@@ -133,27 +154,24 @@ class GeminiExtractor:
     async def close(self) -> None:
         await self._client.aio.aclose()
 
+    def seconds_to_wait(self) -> int:
+        return self._limiter.seconds_left()
+
     async def read(self, texts: list[str]) -> Reading:
         reading = Reading()
-        await self._ask(dict(enumerate(texts)), reading)
-        # Ask again for the posts that are missing, in halves in case the
-        # answer was cut off because it was too long.
-        missing = [number for number in range(len(texts)) if number not in reading.listings]
-        middle = (len(missing) + 1) // 2
-        for half in (missing[:middle], missing[middle:]):
-            if half:
-                await self._ask({number: texts[number] for number in half}, reading)
-        return reading
-
-    async def _ask(self, texts: dict[int, str], reading: Reading) -> None:
-        prompt = "\n\n".join(f"=== post {number} ===\n{text}" for number, text in texts.items())
+        # Shorten every row of "=", so that a post cannot contain a line that
+        # looks like the start of another post.
+        prompt = "\n\n".join(
+            f"=== post {number} ===\n{re.sub('={2,}', '=', text)}" for number, text in enumerate(texts)
+        )
         response = await self._send(prompt, reading)
         if usage := response.usage_metadata:
-            reading.input_tokens += usage.prompt_token_count or 0
-            reading.output_tokens += (usage.candidates_token_count or 0) + (usage.thoughts_token_count or 0)
+            reading.input_tokens = usage.prompt_token_count or 0
+            reading.output_tokens = (usage.candidates_token_count or 0) + (usage.thoughts_token_count or 0)
         for number, listings in parse_answer(response.text).items():
-            if number in texts:
+            if number in range(len(texts)):
                 reading.listings[number] = listings
+        return reading
 
     async def _send(self, prompt: str, reading: Reading) -> types.GenerateContentResponse:
         for attempt in range(1, TRIES + 1):
@@ -173,26 +191,40 @@ class GeminiExtractor:
                 raise problem
             delay = min(delay or 2**attempt, LONGEST_WAIT)
             log.warning("Gemini request failed (%s), trying again in %d s", problem.code, delay)
-            await asyncio.sleep(delay)
+            await self._limiter.pause(delay)
         raise AssertionError("unreachable")
 
 
 def parse_answer(text: str | None) -> dict[int, list[Listing]]:
-    """Read the entries one by one, so a bad one does not spoil the others."""
+    """Read the listings one by one, so a bad one does not spoil the others.
+
+    A post is left out if none of its listings could be read. Gemini may also
+    use one entry for each unit of a post, so entries with the same number are
+    put together.
+    """
     try:
         entries = json.loads(text or "")
     except ValueError:
         log.warning("Gemini sent an answer that is not valid JSON")
         return {}
-    answers = {}
+    answers: dict[int, list[Listing]] = {}
     for entry in entries if isinstance(entries, list) else []:
-        try:
-            answer = PostAnswer.model_validate(entry)
-        except ValidationError:
-            log.warning("Gemini sent an entry with invalid fields")
-            continue
-        answers[answer.post] = answer.listings
+        match entry:
+            case {"post": int(number), "listings": list(items)}:
+                listings = [listing for item in items if (listing := _read_listing(item))]
+                if listings or not items:
+                    answers.setdefault(number, []).extend(listings)
+            case _:
+                log.warning("Gemini sent an entry that has the wrong shape")
     return answers
+
+
+def _read_listing(item: object) -> Listing | None:
+    try:
+        return Listing.model_validate(item)
+    except ValidationError:
+        log.warning("Gemini sent a listing with invalid fields")
+        return None
 
 
 def explain(error: errors.APIError, model: str) -> TeleSearchError:

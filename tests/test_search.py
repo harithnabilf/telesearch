@@ -1,3 +1,4 @@
+import asyncio
 from dataclasses import replace
 
 from conftest import find, make_listing, make_post, search, wait_for
@@ -76,6 +77,80 @@ def test_telegram_problem_halfway_keeps_the_posts_found(web, source):
     assert job["state"] == "done"
     assert job["problem"]["code"] == "flood_wait"
     assert len(find(web)) == 1
+
+
+def test_missing_posts_are_asked_for_once_more_in_halves(web, source, extractor):
+    source.posts = [make_post(f"WTS unit {n}, {PLACE}", message=n, day=-n) for n in range(4)]
+    lost = [post.text for post in source.posts[1:]]
+    extractor.answers |= dict.fromkeys(lost)
+    job = search(web)
+    assert extractor.texts[4:] == lost
+    assert (job["read"], job["unread"], job["requests"]) == (1, 3, 3)
+
+
+def test_answers_are_kept_when_a_later_request_fails(web, source, extractor):
+    source.posts = [make_post(f"WTS unit {n}, {PLACE}", message=n) for n in range(8)]
+    extractor.answers[source.posts[0].text] = None
+    extractor.good_requests = 1  # the second request, for the missing post, fails
+    extractor.error = TeleSearchError("The daily limit is used up.", "gemini_quota")
+    job = search(web)
+    assert (job["state"], job["problem"]["code"]) == ("failed", "gemini_quota")
+    assert (job["read"], job["requests"], len(find(web))) == (7, 1, 7)
+
+
+def test_requests_on_their_way_are_saved_when_another_one_fails(web, source, extractor, monkeypatch):
+    source.posts = [make_post(f"WTS unit {n}, {PLACE}", message=n) for n in range(80)]
+    answer = extractor.read
+    requests = []
+
+    async def read(texts):
+        requests.append(texts)
+        if len(requests) == 2:
+            await asyncio.sleep(0.01)
+            raise TeleSearchError("The daily limit is used up.", "gemini_quota")
+        await asyncio.sleep(0.05)
+        return await answer(texts)
+
+    monkeypatch.setattr(extractor, "read", read)
+    job = search(web)
+    assert (job["state"], len(requests), job["read"], len(find(web))) == ("failed", 3, 16, 16)
+
+
+def test_listings_in_other_places_are_counted_and_not_shown(web, source, extractor):
+    post = make_post("Teres: 1. Seksyen 7 2. Seksyen 9, Shah Alam")
+    extractor.answers[post.text] = [make_listing(location=f"Seksyen {n}, Shah Alam") for n in (7, 9)]
+    source.posts = [post]
+    for new in (1, 0):  # the second search only finds the saved post again
+        job = search(web, "teres seksyen 9")
+        assert (job["new_listings"], job["elsewhere"]) == (new, 1)
+        assert [item["location"] for item in find(web, "teres seksyen 9")] == ["Seksyen 9, Shah Alam"]
+
+
+def test_an_absurd_price_does_not_stop_the_search(web, source, extractor):
+    source.posts = [make_post(f"WTS unit {n}, {PLACE}", message=n) for n in range(2)]
+    extractor.answers[source.posts[0].text] = [make_listing(price=10**20)]
+    assert search(web)["state"] == "done"
+    assert [item["price"] for item in find(web)] == [400_000, None]
+
+
+def test_edited_repost_does_not_hide_the_older_copy(web, source, extractor):
+    texts = {price: f"WTS unit {PLACE} RM{price}" for price in (400, 500)}
+    for price, text in texts.items():
+        extractor.answers[text] = [make_listing(price=price)]
+    source.posts = [make_post(texts[400], chat=-2), make_post(texts[400], chat=-1, day=3)]
+    search(web)
+    source.posts[1] = make_post(texts[500], chat=-1, day=3)
+    search(web)
+    assert [item["price"] for item in find(web)] == [400, 500]
+
+
+def test_the_page_can_say_that_it_waits(web, source, extractor):
+    source.posts = [make_post(f"WTS unit, {PLACE}")]
+    extractor.hold, extractor.waiting = True, 42
+    web.post("/api/search", json={"query": PLACE})
+    wait_for(web, lambda job: job["waiting"] == 42)
+    extractor.hold = False
+    assert wait_for(web, lambda job: job["state"] == "done")["waiting"] == 0
 
 
 def test_gemini_problem_is_shown(web, source, extractor):

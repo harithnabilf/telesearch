@@ -69,5 +69,16 @@ def test_demo_needs_no_accounts(tmp_path):
         before = len(find(client))
         job = search(client)
         assert job["state"] == "done" and job["not_listings"] == 1 and job["reposts"] == 1
-        assert len(find(client)) == before + job["new_listings"] - 1  # one of them is in Seksyen 9
-        assert all("Seksyen 17" not in item["location"] for item in find(client))
+        assert len(find(client)) == before + job["new_listings"]
+        assert job["elsewhere"] == 1  # one post also has a home in Seksyen 9
+        assert all("Seksyen 7" in item["location"] for item in find(client))
+
+
+@pytest.mark.parametrize(
+    "query, shown",
+    [("rumah teres Seksyen 9", 1), ("terrace Seksyen 7", 2), ("universiti Shah Alam", 1), ("Shah Alam Seksyen 13", 3)],
+)
+def test_demo_shows_what_it_finds(tmp_path, query, shown):
+    with TestClient(create_app(open_demo(tmp_path)), base_url=ADDRESS, headers={"origin": ADDRESS}) as client:
+        search(client, query)
+        assert len(find(client, query)) == shown
