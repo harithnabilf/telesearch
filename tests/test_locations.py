@@ -80,6 +80,7 @@ def test_parts_keep_names_together():
         ["seksyen", "u", "8", "2"],
         ["taman", "seri", "muda"],
     ]
+    assert places.parts("Teres 2 tingkat Sek 7 RM500") == [["teres"], ["2"], ["tingkat"], ["seksyen", "7"], ["rm"], ["500"]]
 
 
 @pytest.mark.parametrize(
@@ -89,6 +90,9 @@ def test_parts_keep_names_together():
         ("rumah teres seksyen 9", "Rumah teres Sek 9", ["Seksyen 9, Shah Alam"], [True]),
         ("UiTM Shah Alam", "Sek 7 near UiTM Shah Alam", ["Seksyen 7, Shah Alam"], [True]),
         ("Seksyen 7 Shah Alam", "Sek 7 RM400k #shahalam", ["Pangsapuri Sampel, Seksyen 7"], [True]),
+        ("teres 2 tingkat sek 7", "Teres 2 tingkat Sek 7", ["Seksyen 7, Shah Alam"], [True]),
+        ("seksyen 7", "Teres Sek 7 RM500k", [""], [True]),  # the AI gave no location
+        ("seksyen 7", "Teres Sek 9 RM500k", [""], [False]),
         # A numbered place has to be the place of the home itself.
         ("seksyen 7", "Sek 13, 5 min to Sek 7", ["Seksyen 13, Shah Alam"], [False]),
         # A name that belongs to one unit is not about the other units.

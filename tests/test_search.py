@@ -126,6 +126,12 @@ def test_listings_in_other_places_are_counted_and_not_shown(web, source, extract
         assert [item["location"] for item in find(web, "teres seksyen 9")] == ["Seksyen 9, Shah Alam"]
 
 
+def test_a_number_in_the_words_about_a_home(web, source):
+    source.posts = [make_post(f"Rumah teres 2 tingkat, {PLACE}")]
+    assert search(web, "teres 2 tingkat seksyen 7")["new_listings"] == 1
+    assert len(find(web, "teres 2 tingkat seksyen 7")) == 1
+
+
 def test_an_absurd_price_does_not_stop_the_search(web, source, extractor):
     source.posts = [make_post(f"WTS unit {n}, {PLACE}", message=n) for n in range(2)]
     extractor.answers[source.posts[0].text] = [make_listing(price=10**20)]

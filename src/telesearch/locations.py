@@ -33,6 +33,14 @@ TOWNS = {
     ("mont", "kiara"), ("batu", "caves"), ("putra", "heights"), ("johor", "bahru"),
 }  # fmt: skip
 
+# A number after one of these words is not part of a place name, as in
+# "teres 2 tingkat" or "RM500".
+HOME_WORDS = {
+    "rumah", "house", "teres", "teras", "terrace", "condo", "kondo", "condominium", "kondominium",
+    "apartment", "apartmen", "pangsapuri", "flat", "banglo", "bungalow", "townhouse", "studio",
+    "bilik", "room", "unit", "rm",
+}  # fmt: skip
+
 INVISIBLE = re.compile(r"[\u00ad\u200b-\u200f\u2060\ufe0e\ufe0f\ufeff]")
 DASHES = re.compile(r"[\u2010-\u2015\u2212]")
 
@@ -69,7 +77,7 @@ class Places:
     def parts(self, query: str) -> list[list[str]]:
         """Split a query into names whose words must stay side by side.
 
-        A number belongs to the word before it, so "Shah Alam Sek 7" becomes
+        A number belongs to the place before it, so "Shah Alam Sek 7" becomes
         [["shah", "alam"], ["seksyen", "7"]]. Words that are not known to
         belong together become one part each.
         """
@@ -81,7 +89,8 @@ class Places:
                 words = words[2:]
                 continue
             word = words.pop(0)
-            if parts and (word.isdigit() or parts[-1][-1] in NAME_STARTS):
+            before = parts[-1][-1] if parts else ""
+            if before in NAME_STARTS or (before and word.isdigit() and before not in HOME_WORDS):
                 parts[-1].append(word)
             else:
                 parts.append([word])
@@ -99,17 +108,19 @@ class Places:
         `text` is the post and `locations` has the location of each listing.
         Words that no location mentions, such as "teres" or a university
         nearby, may come from the post text. A part with a number may not: a
-        home in Seksyen 13 can be "5 minutes from Seksyen 7".
+        home in Seksyen 13 can be "5 minutes from Seksyen 7". If the AI gave no
+        location, the post text is all there is to go by.
         """
         parts = self.parts(query)
+        post = self.words(text)
         found = [bool(parts)] * len(locations)
-        places = [self.words(location) for location in locations]
+        places = [self.words(location) or post for location in locations]
         for part in parts:
             here = [_contains(words, part) for words in places]
             numbered = len(part) > 1 and part[-1].isdigit()
             if any(here) or numbered:
                 found = [before and now for before, now in zip(found, here)]
-            elif not _contains(self.words(text), part):
+            elif not _contains(post, part):
                 return [False] * len(locations)
         return found
 
