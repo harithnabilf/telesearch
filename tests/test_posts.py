@@ -34,6 +34,12 @@ def test_a_cross_makes_the_text_different():
         ("Client want to rent a house", False),
         ("Newtbridge Residence, RM400k", True),  # "wtb" inside a word
         ("WTS unit A. I also help with WTB.", True),
+        ("🏠 WTB condo Seksyen 7, budget RM400k", False),
+        ("JUAL rumah teres Seksyen 7 RM455k. Want to buy? WhatsApp Aina", True),
+        ("SEWA bilik Seksyen 7. Want to rent? PM saya", True),
+        ("Condo Seksyen 7 RM400k. Agents with WTB clients, call me", True),
+        ("Owner want to rent out fully furnished unit, 3 rooms", True),
+        ("Want to buy your first home? Residensi Contoh RM455,000", True),
         ("Residensi Contoh RM400k", True),
         ("wa.me/60120000001 " * MAX_LINKS, True),
         ("t.me/demo/1 " * (MAX_LINKS + 1), False),

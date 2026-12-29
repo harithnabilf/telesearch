@@ -5,15 +5,17 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
+from functools import cached_property
 
 from telesearch.locations import simplify
 
 MAX_LINKS = 10
 
-WANTED = re.compile(r"\b(wtb|wtr|want(ed)? to (buy|rent))\b")
-OFFERED = re.compile(r"\b(wts|wtl|for sale|for rent|to let|(untuk )?(dijual|disewa)|untuk (jualan|sewa))\b")
+STARTS_WANTED = re.compile(r"\W*(wtb|wtr)\b")
+WANTED = re.compile(r"\b(wtb|wtr|want(ed)? to (buy|rent(?! out)))\b")
+OFFERED = re.compile(r"\b(wts|wtl|for sale|for rent|to let|sell|selling|(di)?(jual|sewa)(an|kan)?)\b")
+PRICE = re.compile(r"\brm\s*\d")
 CONTACT_LINK = re.compile(r"\b(t\.me|wa\.me|wasap\.my|wa\.link)/")
-INVISIBLE = re.compile(r"[\u200b-\u200f\u2060\ufe0e\ufe0f\ufeff]")
 
 
 @dataclass(frozen=True)
@@ -31,13 +33,13 @@ class Post:
     def key(self) -> tuple[int, int]:
         return self.chat_id, self.message_id
 
-    @property
+    @cached_property
     def content_key(self) -> str:
         """The same for reposts: one sender, same words, any chat, any spacing.
 
         Symbols are kept on purpose, because a cross can mean "sold".
         """
-        text = " ".join(INVISIBLE.sub("", simplify(self.text)).split())
+        text = " ".join(simplify(self.text).split())
         return hashlib.sha256(f"{self.sender_id}|{text}".encode()).hexdigest()
 
 
@@ -52,8 +54,13 @@ def newest_of_each(posts: Iterable[Post]) -> list[Post]:
 
 
 def may_be_listing(text: str) -> bool:
-    """False for "want to buy" ads and for posts that are only lists of links."""
+    """False for "want to buy" ads and for posts that are only lists of links.
+
+    Agents also write "Want to buy? RM455k, call me". When in doubt the answer
+    is True, because one more post for the AI costs less than a missed home.
+    """
     plain = simplify(text)
-    if WANTED.search(plain) and not OFFERED.search(plain):
+    wanted = STARTS_WANTED.match(plain) or (WANTED.search(plain) and not PRICE.search(plain))
+    if wanted and not OFFERED.search(plain):
         return False
     return len(CONTACT_LINK.findall(plain)) <= MAX_LINKS

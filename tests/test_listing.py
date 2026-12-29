@@ -13,7 +13,20 @@ from telesearch.listing import Listing, bedroom_count, parse_bedrooms, parse_num
         ("1.65 juta", 1650000),
         ("RM1,800/month", 1800),
         ("1100sqft", 1100),
-        ("5 mins walk", 5),
+        ("RM 1.2mill nego", 1200000),
+        ("RM 1 200 000", 1200000),
+        ("RM 1.300.000", None),
+        ("RM 455.000", None),
+        ("RM400k - RM450k", None),
+        ("RM500 psf", None),
+        ("1 acre", None),
+        ("100 sqm", None),
+        ("5 mins walk", None),
+        (10**400, None),
+        (float("inf"), None),
+        (float("nan"), None),
+        ("9" * 400, None),
+        (-5, None),
         (0, None),
         ("0", None),
         ("N/A", None),
@@ -57,6 +70,17 @@ def test_bedrooms(value, text, count):
         ("012-000 0001 / 012-000 0002", "60120000001"),
         ("+65 8000 0001", "6580000001"),
         ("0060120000001", "60120000001"),
+        ("011-0000 0001", "601100000001"),
+        ("+60 (0)12-000 0001", "60120000001"),
+        ("+60 012-000 0001", "60120000001"),
+        ("60012-0000001", "60120000001"),
+        ("012\u2013000 0001", "60120000001"),  # en dash
+        ("012\u2011000\u00a00001", "60120000001"),  # non-breaking dash and space
+        ("０１２－０００ ０００１", "60120000001"),
+        ("𝟎𝟏𝟐-𝟎𝟎𝟎 𝟎𝟎𝟎𝟏", "60120000001"),
+        ("012-000 0001 012-000 0002", "60120000001"),
+        ("012-000 0001\n012-000 0002", "60120000001"),
+        ("03-5550 0000", "60355500000"),
         ("PM me", None),
         ("12345", None),
         (None, None),
@@ -69,6 +93,8 @@ def test_parse_phone(value, expected):
 def test_whatsapp_link_only_for_mobiles():
     assert whatsapp_link("60120000001") == "https://wa.me/60120000001"
     assert whatsapp_link("60355500000") is None
+    assert whatsapp_link(parse_phone("1800-88-1234")) is None
+    assert whatsapp_link("6580000001") == "https://wa.me/6580000001"
     assert whatsapp_link(None) is None
 
 
@@ -107,3 +133,17 @@ def test_defaults():
     listing = make_listing(price=None, tenure="N/A", land_title="freehold")
     assert listing.available is True
     assert listing.price is listing.tenure is listing.land_title is None
+
+
+def test_sizes_given_as_two_sides():
+    assert make_listing(land_sqft="22x75").land_sqft == 1650
+    assert make_listing(land_sqft="22' x 75'").land_sqft == 1650
+    assert make_listing(built_up_sqft="1,100 sq ft").built_up_sqft == 1100
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [("Sold out", False), ("not available", False), (False, False), ("rented", False), ("yes", True), (None, True)],
+)
+def test_available(value, expected):
+    assert make_listing(available=value).available is expected
