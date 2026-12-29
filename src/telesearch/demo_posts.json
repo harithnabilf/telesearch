@@ -1,0 +1,139 @@
+{
+  "chats": {
+    "1": "Demo Group: Shah Alam Homes",
+    "2": "Demo Group: Rumah Sewa Selangor",
+    "3": "Sample Agents Klang Valley",
+    "4": "Contoh Property Listing"
+  },
+  "posts": [
+    {
+      "chat": 1, "agent": 1, "days_ago": 0,
+      "text": "WTS Residensi Contoh, Seksyen 7, Shah Alam\n\nAsking price: RM470,000 ❌\nNew price: RM455,000 ✅ nego\n\n- Level 5\n- 3+1 bilik, 2 bath\n- 1,100 sqft\n- Leasehold, bumi lot\n- Fully furnished\n\nAina Demo 012-000 0001",
+      "listings": [{"kind": "sale", "property_type": "Condominium", "lot": "Level 5", "location": "Residensi Contoh, Seksyen 7, Shah Alam", "price": 455000, "bedrooms": "3+1", "bathrooms": 2, "built_up_sqft": 1100, "tenure": "Leasehold", "land_title": "Bumi lot", "contact_name": "Aina Demo", "contact_number": "012-000 0001"}]
+    },
+    {
+      "chat": 2, "agent": 2, "days_ago": 0,
+      "text": "UNTUK DISEWA\nPangsapuri Sampel, Sek 7 Shah Alam\nRM1,300 sebulan\n3 bilik 2 bilik air, 850sf, tingkat 2\nPartly furnished, dekat dengan universiti\nEncik Sampel 012-000 0002",
+      "listings": [{"kind": "rent", "property_type": "Apartment", "lot": "Level 2", "location": "Pangsapuri Sampel, Seksyen 7, Shah Alam", "price": 1300, "bedrooms": "3", "bathrooms": 2, "built_up_sqft": 850, "contact_name": "Encik Sampel", "contact_number": "012-000 0002"}]
+    },
+    {
+      "chat": 3, "agent": 3, "days_ago": 0,
+      "text": "Senarai unit untuk disewa, Shah Alam\n\n1. Residensi Contoh Seksyen 7, level 11, 3R2B 1100sf fully furnished RM2,100\n2. Pangsapuri Sampel Seksyen 7, level 4, 3R2B 850sf RM1,250 ❌❌❌RENTED❌❌❌\n3. Rumah teres 2 tingkat Seksyen 9, 4R3B RM2,400\n\nWhatsApp Demo Homes wa.me/60120000003",
+      "listings": [
+        {"kind": "rent", "property_type": "Condominium", "lot": "Level 11", "location": "Residensi Contoh, Seksyen 7, Shah Alam", "price": 2100, "bedrooms": "3", "bathrooms": 2, "built_up_sqft": 1100, "contact_name": "Demo Homes", "contact_number": "60120000003"},
+        {"kind": "rent", "available": false, "property_type": "Apartment", "lot": "Level 4", "location": "Pangsapuri Sampel, Seksyen 7, Shah Alam", "price": 1250, "bedrooms": "3", "bathrooms": 2, "built_up_sqft": 850, "contact_name": "Demo Homes", "contact_number": "60120000003"},
+        {"kind": "rent", "property_type": "Terrace house", "storeys": 2, "location": "Seksyen 9, Shah Alam", "price": 2400, "bedrooms": "4", "bathrooms": 3, "contact_name": "Demo Homes", "contact_number": "60120000003"}
+      ]
+    },
+    {
+      "chat": 1, "agent": 4, "days_ago": 1,
+      "text": "FOR SALE\nDouble storey terrace, corner lot\nJalan Contoh 7/2, Seksyen 7, Shah Alam\n4 bedrooms + 1, 3 bathrooms\nLand 3,200 sqft, built up 2,450 sqft\nLeasehold, non bumi\nRM 980k\nPuan Contoh 012-000 0004",
+      "listings": [{"kind": "sale", "property_type": "Terrace house", "storeys": 2, "lot": "Corner lot", "location": "Jalan Contoh 7/2, Seksyen 7, Shah Alam", "price": 980000, "bedrooms": "4+1", "bathrooms": 3, "built_up_sqft": 2450, "land_sqft": 3200, "tenure": "Leasehold", "land_title": "Non-Bumi lot", "contact_name": "Puan Contoh", "contact_number": "012-000 0004"}]
+    },
+    {
+      "chat": 4, "agent": 5, "days_ago": 1,
+      "text": "❌❌HOLD❌❌\nWTS Kondominium Cuba, Section 7 Shah Alam\nBlock B, level 13, 4 bed 2 bath\n1,250 sqft, freehold\nRM520,000 nego\nSample Realty 012-000 0005",
+      "listings": [{"kind": "sale", "property_type": "Condominium", "lot": "Level 13", "location": "Block B, Kondominium Cuba, Seksyen 7, Shah Alam", "price": 520000, "bedrooms": "4", "bathrooms": 2, "built_up_sqft": 1250, "tenure": "Freehold", "contact_name": "Sample Realty", "contact_number": "012-000 0005"}]
+    },
+    {
+      "chat": 2, "agent": 6, "days_ago": 1,
+      "text": "Bilik sewa Seksyen 7 Shah Alam, perempuan sahaja\nMaster room dengan bilik air sendiri\nRM650 termasuk wifi dan air\nCik Cuba 012-000 0006",
+      "listings": [{"kind": "rent", "property_type": "Room", "location": "Seksyen 7, Shah Alam", "price": 650, "bedrooms": "1", "bathrooms": 1, "contact_name": "Cik Cuba", "contact_number": "012-000 0006"}]
+    },
+    {
+      "chat": 3, "agent": 1, "days_ago": 1,
+      "text": "WTS Pangsapuri Sampel, Seksyen 7 Shah Alam\nTingkat 3, 3 bilik 2 bilik air\n850 kaki persegi, leasehold\nHarga: PM\nAina Demo 012-000 0001",
+      "listings": [{"kind": "sale", "property_type": "Apartment", "lot": "Level 3", "location": "Pangsapuri Sampel, Seksyen 7, Shah Alam", "bedrooms": "3", "bathrooms": 2, "built_up_sqft": 850, "tenure": "Leasehold", "contact_name": "Aina Demo", "contact_number": "012-000 0001"}]
+    },
+    {
+      "chat": 1, "agent": 7, "days_ago": 1,
+      "text": "Salam, kondo di seksyen 7 shah alam selalunya bajet berapa ya untuk 3 bilik?",
+      "listings": []
+    },
+    {
+      "chat": 1, "agent": 8, "days_ago": 1,
+      "text": "WTB condo Seksyen 7 Shah Alam, budget RM400k, cash buyer. PM me.",
+      "listings": []
+    },
+    {
+      "chat": 4, "agent": 2, "days_ago": 2,
+      "text": "SOHO unit for rent\nMenara Demo, Sek 7, Shah Alam\nStudio, 1 bath, 480 sqft, level 18\nFully furnished RM1,500 per month\nEncik Sampel 012-000 0002",
+      "listings": [{"kind": "rent", "property_type": "SOHO", "lot": "Level 18", "location": "Menara Demo, Seksyen 7, Shah Alam", "price": 1500, "bedrooms": "Studio", "bathrooms": 1, "built_up_sqft": 480, "contact_name": "Encik Sampel", "contact_number": "012-000 0002"}]
+    },
+    {
+      "chat": 1, "agent": 5, "days_ago": 2,
+      "text": "WTS Semi-D 2.5 storey\nTaman Contoh, Seksyen 7, Shah Alam\nLand 40x80, built up 3,600 sqft\n5+1 bedrooms 5 bathrooms\nFreehold, renovated\nRM1.65 mil\nSample Realty 012-000 0005",
+      "listings": [{"kind": "sale", "property_type": "Semi-D", "storeys": 2.5, "location": "Taman Contoh, Seksyen 7, Shah Alam", "price": 1650000, "bedrooms": "5+1", "bathrooms": 5, "built_up_sqft": 3600, "land_sqft": 3200, "tenure": "Freehold", "contact_name": "Sample Realty", "contact_number": "012-000 0005"}]
+    },
+    {
+      "chat": 2, "agent": 9, "days_ago": 2,
+      "text": "Untuk disewa rumah teres 2 tingkat Seksyen 17 Shah Alam\n4 bilik 3 bilik air, RM2,000\nEjen Contoh 012-000 0009",
+      "listings": [{"kind": "rent", "property_type": "Terrace house", "storeys": 2, "location": "Seksyen 17, Shah Alam", "price": 2000, "bedrooms": "4", "bathrooms": 3, "contact_name": "Ejen Contoh", "contact_number": "012-000 0009"}]
+    },
+    {
+      "chat": 3, "agent": 9, "days_ago": 2,
+      "text": "WTS Setia Alam double storey terrace\nEnd lot, 22x75, 4 bed 3 bath, freehold\nRM 720,000\nSetia Alam, Shah Alam\nEjen Contoh 012-000 0009",
+      "listings": [{"kind": "sale", "property_type": "Terrace house", "storeys": 2, "lot": "End lot", "location": "Setia Alam, Shah Alam", "price": 720000, "bedrooms": "4", "bathrooms": 3, "land_sqft": 1650, "tenure": "Freehold", "contact_name": "Ejen Contoh", "contact_number": "012-000 0009"}]
+    },
+    {
+      "chat": 4, "agent": 4, "days_ago": 5,
+      "text": "WTS Residensi Contoh Seksyen 7 Shah Alam\nLevel 9, 3 bed 2 bath, 1,100 sqft\nLeasehold, non bumi lot\nRM 438,000\nPuan Contoh 012-000 0004",
+      "listings": [{"kind": "sale", "property_type": "Condominium", "lot": "Level 9", "location": "Residensi Contoh, Seksyen 7, Shah Alam", "price": 438000, "bedrooms": "3", "bathrooms": 2, "built_up_sqft": 1100, "tenure": "Leasehold", "land_title": "Non-Bumi lot", "contact_name": "Puan Contoh", "contact_number": "012-000 0004"}]
+    },
+    {
+      "chat": 1, "agent": 4, "days_ago": 9,
+      "text": "WTS Residensi Contoh Seksyen 7 Shah Alam\nLevel 9, 3 bed 2 bath, 1,100 sqft\nLeasehold, non bumi lot\nRM 438,000\nPuan Contoh 012-000 0004",
+      "listings": [{"kind": "sale", "property_type": "Condominium", "lot": "Level 9", "location": "Residensi Contoh, Seksyen 7, Shah Alam", "price": 438000, "bedrooms": "3", "bathrooms": 2, "built_up_sqft": 1100, "tenure": "Leasehold", "land_title": "Non-Bumi lot", "contact_name": "Puan Contoh", "contact_number": "012-000 0004"}]
+    },
+    {
+      "chat": 3, "agent": 3, "days_ago": 6,
+      "text": "Rumah pangsa untuk dijual\nFlat Sampel, Seksyen 7, Shah Alam\nTingkat 1, 2 bilik 1 bilik air, 594 sqft\nLeasehold, non bumi\nRM165,000\nDemo Homes 012-000 0003",
+      "listings": [{"kind": "sale", "property_type": "Flat", "lot": "Level 1", "location": "Flat Sampel, Seksyen 7, Shah Alam", "price": 165000, "bedrooms": "2", "bathrooms": 1, "built_up_sqft": 594, "tenure": "Leasehold", "land_title": "Non-Bumi lot", "contact_name": "Demo Homes", "contact_number": "012-000 0003"}]
+    },
+    {
+      "chat": 2, "agent": 6, "days_ago": 7,
+      "text": "Flat Sampel seksyen 7 shah alam utk disewa\n3 bilik 1 bilik air, tingkat 4, kosong\nRM900\nCik Cuba 012-000 0006",
+      "listings": [{"kind": "rent", "property_type": "Flat", "lot": "Level 4", "location": "Flat Sampel, Seksyen 7, Shah Alam", "price": 900, "bedrooms": "3", "bathrooms": 1, "contact_name": "Cik Cuba", "contact_number": "012-000 0006"}]
+    },
+    {
+      "chat": 1, "agent": 5, "days_ago": 8,
+      "text": "SOLD SOLD SOLD\nWTS Kondominium Cuba Seksyen 7 Shah Alam\nLevel 6, 3 bed 2 bath, 1,050 sqft, freehold\nRM465,000\nSample Realty 012-000 0005",
+      "listings": [{"kind": "sale", "available": false, "property_type": "Condominium", "lot": "Level 6", "location": "Kondominium Cuba, Seksyen 7, Shah Alam", "price": 465000, "bedrooms": "3", "bathrooms": 2, "built_up_sqft": 1050, "tenure": "Freehold", "contact_name": "Sample Realty", "contact_number": "012-000 0005"}]
+    },
+    {
+      "chat": 4, "agent": 1, "days_ago": 10,
+      "text": "WTL 2 storey terrace Seksyen 7 Shah Alam\nIntermediate lot, 4 bed 3 bath, 1,920 sqft\nAircond, kitchen cabinet\nRM2,500\nAina Demo 012-000 0001",
+      "listings": [{"kind": "rent", "property_type": "Terrace house", "storeys": 2, "lot": "Intermediate lot", "location": "Seksyen 7, Shah Alam", "price": 2500, "bedrooms": "4", "bathrooms": 3, "built_up_sqft": 1920, "contact_name": "Aina Demo", "contact_number": "012-000 0001"}]
+    },
+    {
+      "chat": 3, "agent": 2, "days_ago": 12,
+      "text": "Shop lot for rent, ground floor\nPusat Komersial Contoh, Seksyen 7, Shah Alam\n1,540 sqft RM4,800\nEncik Sampel 012-000 0002",
+      "listings": [{"kind": "rent", "property_type": "Shop", "lot": "Ground floor", "location": "Pusat Komersial Contoh, Seksyen 7, Shah Alam", "price": 4800, "built_up_sqft": 1540, "contact_name": "Encik Sampel", "contact_number": "012-000 0002"}]
+    },
+    {
+      "chat": 2, "agent": 3, "days_ago": 5,
+      "text": "Untuk disewa Pangsapuri Cuba Seksyen 13 Shah Alam\n3 bilik 2 bilik air 900sf, RM1,600 fully furnished\nDemo Homes 012-000 0003",
+      "listings": [{"kind": "rent", "property_type": "Apartment", "location": "Pangsapuri Cuba, Seksyen 13, Shah Alam", "price": 1600, "bedrooms": "3", "bathrooms": 2, "built_up_sqft": 900, "contact_name": "Demo Homes", "contact_number": "012-000 0003"}]
+    },
+    {
+      "chat": 1, "agent": 9, "days_ago": 6,
+      "text": "WTS condo Residensi Ilusi, Seksyen 13, Shah Alam\nLevel 21, 2+1 bed 2 bath, 980 sqft, freehold\nRM610k\nEjen Contoh 012-000 0009",
+      "listings": [{"kind": "sale", "property_type": "Condominium", "lot": "Level 21", "location": "Residensi Ilusi, Seksyen 13, Shah Alam", "price": 610000, "bedrooms": "2+1", "bathrooms": 2, "built_up_sqft": 980, "tenure": "Freehold", "contact_name": "Ejen Contoh", "contact_number": "012-000 0009"}]
+    },
+    {
+      "chat": 4, "agent": 5, "days_ago": 4,
+      "text": "Bungalow lot for sale Seksyen 13 Shah Alam\nLand 8,000 sqft, leasehold\nRM2.1 mil\nSample Realty 012-000 0005",
+      "listings": [{"kind": "sale", "property_type": "Land", "location": "Seksyen 13, Shah Alam", "price": 2100000, "land_sqft": 8000, "tenure": "Leasehold", "contact_name": "Sample Realty", "contact_number": "012-000 0005"}]
+    },
+    {
+      "chat": 3, "agent": 6, "days_ago": 4,
+      "text": "Apartment Contoh, Setia Alam, Shah Alam for rent\n3 bed 2 bath, 1,000 sqft, level 7\nRM1,450\nCik Cuba 012-000 0006",
+      "listings": [{"kind": "rent", "property_type": "Apartment", "lot": "Level 7", "location": "Apartment Contoh, Setia Alam, Shah Alam", "price": 1450, "bedrooms": "3", "bathrooms": 2, "built_up_sqft": 1000, "contact_name": "Cik Cuba", "contact_number": "012-000 0006"}]
+    },
+    {
+      "chat": 1, "agent": 2, "days_ago": 0,
+      "text": "For sale: Setia Alam single storey terrace\n20x65, 3 bed 2 bath, freehold, bumi lot\nRM455k nego\nSetia Alam, Shah Alam\nEncik Sampel 012-000 0002",
+      "listings": [{"kind": "sale", "property_type": "Terrace house", "storeys": 1, "location": "Setia Alam, Shah Alam", "price": 455000, "bedrooms": "3", "bathrooms": 2, "land_sqft": 1300, "tenure": "Freehold", "land_title": "Bumi lot", "contact_name": "Encik Sampel", "contact_number": "012-000 0002"}]
+    }
+  ]
+}

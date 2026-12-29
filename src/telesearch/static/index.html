@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TeleSearch</title>
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <!-- Icons, used with <use href="#..."> -->
+  <svg hidden>
+    <symbol id="icon-star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></symbol>
+    <symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="icon-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  </svg>
+
+  <header class="top">
+    <a class="name" href="/">TeleSearch</a>
+    <span id="demo-label" class="demo-label" hidden>Demo data</span>
+    <a id="setup-link" class="top-link" href="/setup">Accounts</a>
+  </header>
+
+  <main>
+    <h1 class="unseen">Search property posts in your Telegram groups</h1>
+
+    <form id="search" class="search" role="search">
+      <label for="query">Place</label>
+      <div class="search-row">
+        <input id="query" type="search" maxlength="100" required autocomplete="off" spellcheck="false"
+               placeholder="Seksyen 7 Shah Alam">
+        <button class="primary">Search</button>
+      </div>
+      <p id="examples" class="hint" hidden>Places in the demo:</p>
+    </form>
+
+    <!-- Read out by screen readers when a search starts, changes step or ends -->
+    <p id="announcement" class="unseen" role="status"></p>
+
+    <section id="problem" class="problem" role="alert" hidden>
+      <p id="problem-text"></p>
+      <a id="problem-setup" class="button" href="/setup">Open accounts</a>
+      <button id="problem-retry" type="button">Try again</button>
+    </section>
+
+    <section id="progress" class="progress" aria-label="Search progress" hidden>
+      <p id="progress-text"></p>
+      <progress id="progress-bar" aria-labelledby="progress-text"></progress>
+      <button id="stop" type="button">Stop</button>
+    </section>
+
+    <details id="summary" class="summary" hidden>
+      <summary id="summary-text"></summary>
+      <dl id="summary-details"></dl>
+    </details>
+
+    <section id="results" aria-labelledby="results-title" hidden>
+      <button id="filters-toggle" class="filters-toggle" type="button" aria-expanded="false" aria-controls="filters">Filter and sort</button>
+      <form id="filters" class="filters">
+        <fieldset class="switch">
+          <legend>Show</legend>
+          <label><input type="radio" name="kind" value="" checked><span>All</span></label>
+          <label><input type="radio" name="kind" value="sale"><span>For sale</span></label>
+          <label><input type="radio" name="kind" value="rent"><span>For rent</span></label>
+        </fieldset>
+        <label class="field">Property type
+          <select name="property_type"><option value="">Any</option></select>
+        </label>
+        <label class="field">Highest price (RM)
+          <input name="max_price" type="number" min="0" step="any" inputmode="numeric" placeholder="Any">
+        </label>
+        <label class="field">Bedrooms
+          <select name="min_bedrooms">
+            <option value="">Any</option>
+            <option value="1">1 or more</option>
+            <option value="2">2 or more</option>
+            <option value="3">3 or more</option>
+            <option value="4">4 or more</option>
+            <option value="5">5 or more</option>
+          </select>
+        </label>
+        <label class="field sort-field">Sort by
+          <select id="sort">
+            <option value="price up">Lowest price</option>
+            <option value="price down">Highest price</option>
+            <option value="posted down">Newest</option>
+            <option value="bedrooms down">Most bedrooms</option>
+            <option value="size down">Largest</option>
+          </select>
+        </label>
+        <div class="checks">
+          <label class="check"><input type="checkbox" name="hide_unavailable" checked> Hide unavailable</label>
+          <label class="check"><input type="checkbox" name="starred"> Starred only</label>
+        </div>
+      </form>
+
+      <div class="results-head">
+        <h2 id="results-title"></h2>
+        <span id="hidden-count" class="hint"></span>
+        <button id="show-all" type="button" class="link" hidden>Show all</button>
+      </div>
+
+      <table id="table">
+        <thead>
+          <tr>
+            <th scope="col"><span class="unseen">Original post</span></th>
+            <th scope="col"><span class="unseen">Star</span></th>
+            <th scope="col" data-sort="price">Price</th>
+            <th scope="col" data-sort="type">Property</th>
+            <th scope="col" data-sort="location">Location</th>
+            <th scope="col" data-sort="bedrooms">Beds</th>
+            <th scope="col" data-sort="bathrooms">Baths</th>
+            <th scope="col" data-sort="size">Size</th>
+            <th scope="col" class="cell-tenure">Tenure</th>
+            <th scope="col">Contact</th>
+            <th scope="col" data-sort="posted">Posted</th>
+            <th scope="col"><span class="unseen">Status</span></th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </section>
+
+    <section id="empty" class="empty" hidden>
+      <h2 id="empty-title"></h2>
+      <p id="empty-text"></p>
+    </section>
+  </main>
+</body>
+</html>

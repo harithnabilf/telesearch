@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Accounts - TeleSearch</title>
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+  <script type="module" src="/static/setup.js"></script>
+</head>
+<body>
+  <header class="top">
+    <a class="name" href="/">TeleSearch</a>
+  </header>
+  <main class="setup">
+    <h1>Connect your accounts</h1>
+    <p id="intro">TeleSearch signs in to Telegram as you and uses your own Gemini key. Both stay in a private folder on this computer.</p>
+
+    <section id="problem" class="problem" role="alert" hidden><p id="problem-text"></p></section>
+
+    <form id="accounts" hidden>
+      <fieldset>
+        <legend>Telegram</legend>
+        <p class="hint">
+          Sign in at <a href="https://my.telegram.org/apps" target="_blank" rel="noopener noreferrer">my.telegram.org</a>,
+          open "API development tools" and create an app. Any name works. It shows an API ID and an API hash.
+        </p>
+        <label class="field">API ID
+          <input name="telegram_api_id" inputmode="numeric" autocomplete="off">
+        </label>
+        <label class="field">API hash
+          <input name="telegram_api_hash" type="password" autocomplete="off">
+        </label>
+        <label class="field">Phone number of your Telegram account
+          <input name="telegram_phone" type="tel" autocomplete="tel" placeholder="+60 ...">
+        </label>
+      </fieldset>
+      <fieldset>
+        <legend>Google Gemini</legend>
+        <p class="hint">
+          Create a free key in <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>.
+          Gemini reads the posts, so their text is sent to Google.
+        </p>
+        <label class="field">API key
+          <input name="gemini_api_key" type="password" autocomplete="off">
+        </label>
+      </fieldset>
+      <div class="buttons"><button class="primary">Save and continue</button></div>
+    </form>
+
+    <form id="code" hidden>
+      <div>
+        <h2>Type the code from Telegram</h2>
+        <p class="hint">Telegram has sent you a login code, usually as a message in your Telegram app.</p>
+      </div>
+      <label class="field">Login code
+        <input name="code" inputmode="numeric" autocomplete="one-time-code" required>
+      </label>
+      <div class="buttons">
+        <button class="primary">Sign in</button>
+        <button id="new-code" type="button" class="link">Send a new code</button>
+        <button type="button" class="link back">Change the accounts</button>
+      </div>
+    </form>
+
+    <form id="password" hidden>
+      <div>
+        <h2>Type your Telegram password</h2>
+        <p class="hint">Your account has two-step verification. The password goes to Telegram only and is not saved.</p>
+      </div>
+      <label class="field">Password
+        <input name="password" type="password" autocomplete="current-password" required>
+      </label>
+      <div class="buttons">
+        <button class="primary">Sign in</button>
+        <button type="button" class="link back">Change the accounts</button>
+      </div>
+    </form>
+
+    <section id="done" class="done" hidden>
+      <div>
+        <h2 tabindex="-1">You are signed in</h2>
+        <p class="hint">TeleSearch can now search the groups and channels you are in.</p>
+      </div>
+      <a class="button primary" href="/">Start searching</a>
+      <div class="buttons"><button type="button" class="link back">Change the accounts</button></div>
+    </section>
+  </main>
+</body>
+</html>

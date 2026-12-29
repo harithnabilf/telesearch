@@ -1,34 +1,25 @@
-﻿# Environment & Secrets
+# Secrets and private data. The app keeps these in ~/.telesearch, never here.
 .env
 .env.*
-!.env.example
-
-# Telegram Session Files (CRITICAL: Authentication Keys)
 *.session
 *.session-journal
-
-# Database
 *.db
 *.sqlite
 *.sqlite3
+settings.json
 
-# Python Virtual Environment
-venv/
-env/
-ENV/
+# Python
 .venv/
-env.bak/
-venv.bak/
-
-# Byte-compiled / optimized files
+venv/
 __pycache__/
 *.py[cod]
-*$py.class
+.pytest_cache/
+build/
+dist/
+*.egg-info/
 
-# Logs
+# System and editor files
 *.log
-
-# Operating System & IDE artifacts
 .DS_Store
 Thumbs.db
 .vscode/
