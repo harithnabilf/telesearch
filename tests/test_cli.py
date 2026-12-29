@@ -25,3 +25,17 @@ def test_busy_port_is_explained():
         with pytest.raises(SystemExit) as stop:
             main(["--demo", "--no-browser", "--port", str(port)])
     assert f"Port {port} is not free" in str(stop.value)
+
+
+@pytest.mark.parametrize(
+    "name, content, words",
+    [("home", "a file", "data folder"), ("home/telesearch.db", "no database" * 99, "telesearch.db")],
+)
+def test_bad_data_folder_is_explained(tmp_path, monkeypatch, name, content, words):
+    file = tmp_path / name
+    file.parent.mkdir(exist_ok=True)
+    file.write_text(content)
+    monkeypatch.setenv("TELESEARCH_HOME", str(tmp_path / "home"))
+    with pytest.raises(SystemExit) as stop:
+        main(["--no-browser", "--port", "0"])
+    assert words in str(stop.value) and str(tmp_path) in str(stop.value)

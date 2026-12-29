@@ -1,13 +1,15 @@
 """The setup flow, with a pretend Telethon client that raises real Telethon errors."""
 
 import json
+import sqlite3
 
 import pytest
-from conftest import ACCOUNTS, ADDRESS
+from conftest import ACCOUNTS, ADDRESS, search
 from fastapi.testclient import TestClient
-from telethon import errors
+from telethon import TelegramClient, errors, types
 
 from telesearch.backend import Backend
+from telesearch.config import save_settings
 from telesearch.errors import TeleSearchError
 from telesearch.telegram import TelethonSource
 from telesearch.web import create_app
@@ -34,8 +36,10 @@ class FakeClient:
     async def disconnect(self):
         self.connected = False
 
-    async def is_user_authorized(self):
-        return self.signed_in
+    async def __call__(self, request):
+        """Any request that only works after the sign-in."""
+        if not self.signed_in:
+            raise errors.AuthKeyUnregisteredError(request)
 
     async def send_code_request(self, phone):
         if self.send_error:
@@ -88,12 +92,13 @@ def test_code_then_done(setup, new_backend):
     assert (wrong.status_code, wrong.json()["code"]) == (400, "wrong_code")
     assert setup.post("/api/setup/code", json={"code": " 123 45 "}).json() == {"next": "done"}
     status = setup.get("/api/setup").json()
-    assert status["signed_in"] and set(status["fields"].values()) == {"saved"}
+    assert status["next"] == "done" and set(status["fields"].values()) == {"saved"}
     assert setup.get("/", follow_redirects=False).status_code == 200
 
 
 def test_expired_code_and_a_new_one(setup, new_backend):
     setup.post("/api/setup/accounts", json=FORM)
+    assert setup.get("/api/setup").json()["next"] == "code"  # also after a reload of the page
     new_backend.source()._client.expired = True
     assert setup.post("/api/setup/code", json={"code": "12345"}).json()["code"] == "expired_code"
     assert setup.post("/api/setup/new-code").json() == {"next": "code"}
@@ -104,8 +109,18 @@ def test_account_with_a_password(setup, client_class):
     client_class.password = "made up password"
     setup.post("/api/setup/accounts", json=FORM)
     assert setup.post("/api/setup/code", json={"code": "12345"}).json() == {"next": "password"}
+    assert setup.get("/api/setup").json()["next"] == "password"
     assert setup.post("/api/setup/password", json={"password": "nope"}).json()["code"] == "wrong_password"
     assert setup.post("/api/setup/password", json={"password": "made up password"}).json() == {"next": "done"}
+
+
+def test_a_finished_sign_in_forgets_its_step(setup, new_backend):
+    setup.post("/api/setup/accounts", json=FORM)
+    client = new_backend.source()._client
+    client.signed_in = True  # Telegram accepted the code, but the answer got lost
+    assert setup.get("/api/setup").json()["next"] == "done"
+    client.signed_in = False
+    assert setup.get("/api/setup").json()["next"] == "accounts"
 
 
 @pytest.mark.parametrize(
@@ -117,7 +132,12 @@ def test_account_with_a_password(setup, client_class):
         (errors.PhoneNumberInvalidError(None), "wrong_phone", "country code"),
         (errors.PhoneNumberFloodError(None), "flood_wait", "Too many"),
         (ConnectionError(), "offline", "internet"),
+        (sqlite3.OperationalError("database is locked"), "busy", "already running"),
+        (sqlite3.OperationalError("database or disk is full"), "session_file", "disk is full"),
         (errors.AuthKeyUnregisteredError(None), "signed_out", "Sign in again"),
+        (errors.AuthKeyDuplicatedError(None), "signed_out", "Sign in again"),
+        (errors.SendCodeUnavailableError(None), "no_new_code", "Use the last code"),
+        (errors.UpdateAppToLoginError(None), "telegram", "UpdateAppToLoginError"),
     ],
 )
 def test_telegram_errors_are_explained(setup, client_class, error, code, words):
@@ -140,6 +160,7 @@ def test_wrong_gemini_key(setup, extractor):
         {"telegram_api_id": "²"},
         {"telegram_api_hash": "too short"},
         {"telegram_phone": "0120000001"},
+        {"telegram_phone": "6580000001"},
         {"gemini_api_key": "  "},
     ],
 )
@@ -176,6 +197,67 @@ def test_another_phone_number_drops_the_old_session(setup, new_backend):
     session = new_backend.folder / "telegram.session"
     session.write_text("old session")
     setup.post("/api/setup/accounts", json={"gemini_api_key": "another-key"})
-    assert session.exists()
+    assert session.read_text() == "old session"
     setup.post("/api/setup/accounts", json={"telegram_phone": "+60120000009"})
-    assert not session.exists()
+    assert session.read_text() == ""
+
+
+def test_malaysian_number_without_its_plus(setup, new_backend):
+    setup.post("/api/setup/accounts", json=FORM | {"telegram_phone": "6012\u2013000 0001"})
+    assert new_backend.settings.telegram_phone == "+60120000001"
+
+
+def test_session_file_locked_by_another_copy(setup, client_class, monkeypatch):
+    async def fail(client):
+        raise sqlite3.OperationalError("database is locked")
+
+    setup.post("/api/setup/accounts", json=FORM)
+    monkeypatch.setattr(client_class, "disconnect", fail)
+    assert setup.post("/api/setup/accounts", json={}).json() == {"next": "code"}
+
+
+class OfflineClient(TelegramClient):
+    """The real Telethon client. Only the network is replaced."""
+
+    online = revoked = False
+
+    async def connect(self):
+        self.online = True
+
+    def is_connected(self):
+        return self.online
+
+    async def __call__(self, request, *arguments, **options):
+        if self.revoked:
+            raise errors.SessionRevokedError(request)
+        return types.messages.Messages(messages=[], topics=[], chats=[], users=[])
+
+
+@pytest.fixture
+def signed_in(tmp_path, extractor, monkeypatch):
+    monkeypatch.setattr(OfflineClient, "revoked", False)
+    save_settings(tmp_path, ACCOUNTS)
+    backend = Backend(
+        tmp_path,
+        lambda settings, folder: TelethonSource(settings, folder, make_client=OfflineClient),
+        lambda settings: extractor,
+    )
+    with TestClient(create_app(backend), base_url=ADDRESS, headers={"origin": ADDRESS}) as client:
+        yield client
+
+
+def test_session_ended_in_telegram(signed_in, monkeypatch):
+    assert search(signed_in)["state"] == "done"
+    assert signed_in.get("/api/setup").json()["next"] == "done"
+    monkeypatch.setattr(OfflineClient, "revoked", True)
+    assert search(signed_in)["problem"]["code"] == "signed_out"
+    # The page the message leads to has to offer the sign-in.
+    assert signed_in.get("/api/setup").json() | {"fields": 0} == {"fields": 0, "next": "accounts", "problem": None}
+
+
+def test_damaged_session_file_is_explained(signed_in, tmp_path):
+    file = tmp_path / "telegram.session"
+    file.write_bytes(b"not a database" * 50)
+    assert signed_in.get("/api/setup").json()["problem"]["code"] == "session_file"
+    assert str(file) in signed_in.post("/api/setup/accounts", json={}).json()["message"]
+    assert search(signed_in)["problem"]["code"] == "session_file"

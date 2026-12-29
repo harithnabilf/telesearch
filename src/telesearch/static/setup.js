@@ -15,7 +15,9 @@ function showProblem(message) {
 }
 
 // Says which values exist. The server never sends the values themselves.
-function describeFields(fields) {
+function describeFields(fields, next) {
+  const complete = !Object.values(fields).includes("missing");
+  find("signed-out").hidden = !(complete && next === "accounts");
   for (const [name, place] of Object.entries(fields)) {
     const input = find("accounts").elements[name];
     input.required = place === "missing";
@@ -63,8 +65,8 @@ find("new-code").addEventListener("click", () => {
 });
 
 async function showAccounts() {
-  const { fields } = await api("GET", "/api/setup");
-  describeFields(fields);
+  const { fields, next } = await api("GET", "/api/setup");
+  describeFields(fields, next);
   show("accounts");
 }
 for (const button of document.querySelectorAll(".back")) {
@@ -75,9 +77,9 @@ for (const button of document.querySelectorAll(".back")) {
 }
 
 try {
-  const { fields, signed_in: signedIn, problem } = await api("GET", "/api/setup");
-  describeFields(fields);
-  show(signedIn ? "done" : "accounts");
+  const { fields, next, problem } = await api("GET", "/api/setup");
+  describeFields(fields, next);
+  show(next); // after a reload this can be the code or the password
   showProblem(problem?.message);
 } catch (error) {
   showProblem(error.message);

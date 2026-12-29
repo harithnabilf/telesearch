@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from telesearch.backend import Backend
 from telesearch.config import ACCOUNT_FIELDS, where_set
 from telesearch.errors import TeleSearchError
+from telesearch.locations import simplify
 
 router = APIRouter()
 
@@ -35,15 +36,19 @@ def backend_of(request: Request) -> Backend:
 
 @router.get("")
 async def status(request: Request):
-    """Tells the page which values exist, never what they are."""
+    """Tells the page which step is next and which values exist, never what they are."""
     backend = backend_of(request)
     fields = where_set(backend.folder)
     if not backend.settings.complete:
-        return {"fields": fields, "signed_in": False, "problem": None}
+        return {"fields": fields, "next": "accounts", "problem": None}
+    source = backend.source()
     try:
-        return {"fields": fields, "signed_in": await backend.source().is_signed_in(), "problem": None}
-    except TeleSearchError as problem:
-        return {"fields": fields, "signed_in": False, "problem": problem.as_dict()}
+        signed_in, problem = await source.is_signed_in(), None
+    except TeleSearchError as error:
+        signed_in, problem = False, error.as_dict()
+    # A reload in the middle of a sign-in goes on with the same code.
+    step = "done" if signed_in else source.waiting_for or "accounts"
+    return {"fields": fields, "next": step, "problem": problem}
 
 
 @router.post("/accounts")
@@ -96,8 +101,12 @@ def clean_accounts(accounts: Accounts) -> dict:
         if not re.fullmatch(r"[0-9a-fA-F]{32}", api_hash):
             raise TeleSearchError("The API hash has 32 letters and numbers. Copy it again.", "input")
     if phone := changes.get("telegram_phone"):
-        digits = re.sub(r"[\s()-]", "", phone)
-        if not re.fullmatch(r"\+[1-9]\d{7,14}", digits):
-            raise TeleSearchError("Write the phone number with its country code, such as +60.", "input")
+        digits = re.sub(r"[\s()-]", "", simplify(phone))
+        if re.fullmatch(r"601[0-9]{8,9}", digits):
+            digits = "+" + digits  # a Malaysian mobile number that only misses its plus
+        if not re.fullmatch(r"\+[1-9][0-9]{7,14}", digits):
+            raise TeleSearchError(
+                "Start the phone number with + and its country code, such as +60 12-000 0001.", "input"
+            )
         changes["telegram_phone"] = digits
     return changes

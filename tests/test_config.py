@@ -3,7 +3,7 @@ import sys
 import pytest
 from conftest import ACCOUNTS
 
-from telesearch.config import data_folder, load_settings, save_settings, where_set
+from telesearch.config import data_folder, load_settings, make_private_file, save_settings, where_set
 from telesearch.errors import TeleSearchError
 
 
@@ -50,3 +50,18 @@ def test_data_folder(monkeypatch, tmp_path):
     assert data_folder().name == ".telesearch"
     monkeypatch.setenv("TELESEARCH_HOME", str(tmp_path))
     assert data_folder() == tmp_path
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no mode bits")
+def test_files_in_an_existing_folder_are_private(tmp_path):
+    old = tmp_path / "old"
+    old.touch(0o644)
+    for file in (old, tmp_path / "new"):
+        make_private_file(file)
+        assert file.stat().st_mode & 0o777 == 0o600
+
+
+def test_private_file_keeps_its_content(tmp_path):
+    (tmp_path / "file").write_text("kept")
+    make_private_file(tmp_path / "file")
+    assert (tmp_path / "file").read_text() == "kept"

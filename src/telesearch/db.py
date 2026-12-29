@@ -11,6 +11,8 @@ from sqlalchemy import BigInteger, DateTime, ForeignKey, UniqueConstraint, creat
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship, sessionmaker
 from sqlalchemy.types import TypeDecorator
 
+from telesearch.config import make_private_file
+
 
 class UtcDateTime(TypeDecorator):
     """SQLite forgets time zones. Store UTC and give back times that say so."""
@@ -81,6 +83,7 @@ class SavedListing(Base):
 
 
 def open_database(path: Path) -> sessionmaker[Session]:
+    make_private_file(path)
     engine = create_engine(f"sqlite:///{path.as_posix()}")
     Base.metadata.create_all(engine)
     return sessionmaker(engine, expire_on_commit=False)

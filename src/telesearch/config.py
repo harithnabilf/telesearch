@@ -44,8 +44,9 @@ class Settings:
         return all(getattr(self, name) for name in ACCOUNT_FIELDS)
 
     @property
-    def telegram_login(self) -> tuple[int, str, str]:
-        return self.telegram_api_id, self.telegram_api_hash, self.telegram_phone
+    def telegram_login(self) -> dict[str, int | str]:
+        names = ("telegram_api_id", "telegram_api_hash", "telegram_phone")
+        return {name: getattr(self, name) for name in names}
 
 
 def data_folder() -> Path:
@@ -57,6 +58,16 @@ def data_folder() -> Path:
 def make_private_folder(folder: Path) -> None:
     if not folder.exists():
         folder.mkdir(parents=True, mode=0o700)
+
+
+def make_private_file(path: Path) -> None:
+    """Create the file if it is new, and let only this user open it.
+
+    SQLite would create it readable for every user of the computer. Windows
+    has no such file modes, and keeps the home folder private instead.
+    """
+    path.touch(mode=0o600)
+    path.chmod(0o600)
 
 
 def load_settings(folder: Path) -> Settings:

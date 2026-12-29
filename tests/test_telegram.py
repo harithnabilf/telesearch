@@ -2,12 +2,11 @@
 
 import asyncio
 from datetime import UTC, datetime
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from conftest import ACCOUNTS
-from telethon import errors, types
+from telethon import TelegramClient, errors, types
 
 from telesearch.config import Settings
 from telesearch.errors import TeleSearchError
@@ -60,14 +59,11 @@ def test_hidden_whatsapp_link_is_kept():
 
 
 class SearchClient:
-    def __init__(self, messages, error=None, signed_in=True):
-        self.messages, self.error, self.signed_in = messages, error, signed_in
+    def __init__(self, messages, error=None):
+        self.messages, self.error = messages, error
 
     def is_connected(self):
         return True
-
-    async def is_user_authorized(self):
-        return self.signed_in
 
     async def iter_messages(self, entity, search):
         for item in self.messages:
@@ -76,46 +72,59 @@ class SearchClient:
             raise self.error
 
 
-def run_search(client):
+def run_search(client, folder):
     async def collect():
-        source = TelethonSource(Settings(**ACCOUNTS), Path(), lambda *a, **k: client)
+        source = TelethonSource(Settings(**ACCOUNTS), folder, lambda *a, **k: client)
         return [post async for post in source.search("seksyen 7")]
 
     return asyncio.run(collect())
 
 
-def test_private_chats_and_empty_messages_are_ignored():
+def test_private_chats_and_empty_messages_are_ignored(tmp_path):
     user = types.User(77, first_name="Demo")
     messages = [
         message(AGENT, user, text="private words"),
         message(types.PeerChannel(123), channel(), text=""),
         message(types.PeerChannel(123), channel(), text="WTS unit"),
     ]
-    assert [post.text for post in run_search(SearchClient(messages))] == ["WTS unit"]
+    assert [post.text for post in run_search(SearchClient(messages), tmp_path)] == ["WTS unit"]
 
 
 @pytest.mark.parametrize(
     "client, code",
     [
-        (SearchClient([], signed_in=False), "signed_out"),
+        (SearchClient([], errors.AuthKeyUnregisteredError(None)), "signed_out"),
         (SearchClient([], errors.FloodWaitError(None, 300)), "flood_wait"),
         (SearchClient([], errors.SessionRevokedError(None)), "signed_out"),
         (SearchClient([], TimeoutError()), "offline"),
         (SearchClient([], errors.ChannelPrivateError(None)), "telegram"),
     ],
 )
-def test_search_problems_are_explained(client, code):
+def test_search_problems_are_explained(client, code, tmp_path):
     with pytest.raises(TeleSearchError) as problem:
-        run_search(client)
+        run_search(client, tmp_path)
     assert problem.value.code == code
 
 
-def test_real_client_lets_go_of_its_session_file(tmp_path):
-    """Windows cannot delete an open file, and new accounts need a fresh session."""
+class RealClient(TelegramClient):
+    """The real client with its session file, but it never goes online."""
 
-    async def open_and_close():
-        source = TelethonSource(Settings(**ACCOUNTS), tmp_path)
+    async def connect(self):
+        raise self.error
+
+
+@pytest.mark.parametrize("error, kept", [(OSError(), True), (errors.AuthKeyDuplicatedError(None), False)])
+def test_session_file_after_a_problem(tmp_path, monkeypatch, error, kept):
+    """Windows cannot delete an open file, so this also tests that close() lets go of it."""
+    monkeypatch.setattr(RealClient, "error", error, raising=False)
+    file = tmp_path / "telegram.session"
+
+    async def try_and_close():
+        source = TelethonSource(Settings(**ACCOUNTS), tmp_path, RealClient)
+        with pytest.raises(TeleSearchError):
+            await source.send_code()
+        assert file.exists() is kept
         await source.close()
 
-    asyncio.run(open_and_close())
-    (tmp_path / "telegram.session").unlink()
+    asyncio.run(try_and_close())
+    file.unlink(missing_ok=True)

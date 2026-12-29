@@ -3,21 +3,29 @@
 import logging
 import sqlite3
 from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Protocol
 
 from telethon import TelegramClient, errors
 from telethon.tl.custom import Message
+from telethon.tl.functions.updates import GetStateRequest
 from telethon.tl.types import Channel, MessageEntityTextUrl
 
-from telesearch.config import Settings
+from telesearch.config import Settings, make_private_file
 from telesearch.errors import TeleSearchError
 from telesearch.posts import CONTACT_LINK, Post
 
 log = logging.getLogger(__name__)
 
+SESSION_NAME = "telegram.session"
+
 
 class TelegramSource(Protocol):
+    # "code" or "password" in the middle of a sign-in, so that a reloaded page
+    # can go on with the same step.
+    waiting_for: str | None
+
     async def is_signed_in(self) -> bool: ...
 
     async def send_code(self) -> None: ...
@@ -35,63 +43,83 @@ class TelegramSource(Protocol):
 
 class TelethonSource:
     def __init__(self, settings: Settings, folder: Path, make_client: Callable = TelegramClient):
-        self._phone = settings.telegram_phone
-        self._client = make_client(
-            str(folder / "telegram"),
-            settings.telegram_api_id,
-            settings.telegram_api_hash,
-            connection_retries=2,
-            receive_updates=False,
-        )
+        self.waiting_for: str | None = None
+        self._settings = settings
+        self._session_file = folder / SESSION_NAME
+        self._make_client = make_client
+        self._client: TelegramClient | None = None
 
     async def is_signed_in(self) -> bool:
+        # Not is_user_authorized(): Telethon remembers its first answer, so it
+        # would go on saying yes after the session is ended in Telegram.
         try:
-            await self._connect()
-            return await self._client.is_user_authorized()
-        except Exception as error:
-            raise explain(error) from error
+            async with self._telegram() as client:
+                await client(GetStateRequest())
+        except TeleSearchError as problem:
+            if problem.code == "signed_out":
+                return False
+            raise
+        self.waiting_for = None
+        return True
 
     async def send_code(self) -> None:
-        try:
-            await self._connect()
-            await self._client.send_code_request(self._phone)
-        except Exception as error:
-            raise explain(error) from error
+        async with self._telegram() as client:
+            await client.send_code_request(self._settings.telegram_phone)
+        self.waiting_for = "code"
 
     async def enter_code(self, code: str) -> bool:
-        try:
-            await self._connect()
-            await self._client.sign_in(self._phone, code)
-        except errors.SessionPasswordNeededError:
-            return True
-        except Exception as error:
-            raise explain(error) from error
+        async with self._telegram() as client:
+            try:
+                await client.sign_in(self._settings.telegram_phone, code)
+            except errors.SessionPasswordNeededError:
+                self.waiting_for = "password"
+                return True
+        self.waiting_for = None
         return False
 
     async def enter_password(self, password: str) -> None:
-        try:
-            await self._connect()
-            await self._client.sign_in(password=password)
-        except Exception as error:
-            raise explain(error) from error
+        async with self._telegram() as client:
+            await client.sign_in(password=password)
+        self.waiting_for = None
 
     async def search(self, text: str) -> AsyncIterator[Post]:
-        if not await self.is_signed_in():
-            raise TeleSearchError("You are not signed in to Telegram.", "signed_out")
-        try:
-            async for message in self._client.iter_messages(None, search=text):
+        async with self._telegram() as client:
+            async for message in client.iter_messages(None, search=text):
                 # Private chats are none of this app's business.
                 if message.raw_text and (message.is_group or message.is_channel):
                     yield to_post(message)
-        except Exception as error:
-            raise explain(error) from error
 
     async def close(self) -> None:
-        await self._client.disconnect()
+        client, self._client, self.waiting_for = self._client, None, None
+        if client:
+            try:
+                await client.disconnect()
+            except Exception as error:  # such as a session file that another copy has locked
+                log.warning("Could not close the Telegram session: %s", type(error).__name__)
 
-    async def _connect(self) -> None:
-        if not self._client.is_connected():
-            await self._client.connect()
+    @asynccontextmanager
+    async def _telegram(self) -> AsyncIterator[TelegramClient]:
+        """Give the connected client, and explain every error that happens with it."""
+        try:
+            if self._client is None:
+                make_private_file(self._session_file)
+                self._client = self._make_client(
+                    str(self._session_file),
+                    self._settings.telegram_api_id,
+                    self._settings.telegram_api_hash,
+                    connection_retries=2,
+                    receive_updates=False,
+                )
+            if not self._client.is_connected():
+                await self._client.connect()
+            yield self._client
+        except Exception as error:
+            if isinstance(error, errors.AuthKeyDuplicatedError):
+                # Telegram never accepts this session again, so start a new one.
+                await self.close()
+                with suppress(OSError):
+                    self._session_file.unlink()
+            raise explain(error, self._session_file) from error
 
 
 def to_post(message: Message) -> Post:
@@ -121,7 +149,7 @@ def _hidden_contact_links(message: Message) -> str:
     return "".join(f"\n{url}" for url in sorted(urls) if CONTACT_LINK.search(url))
 
 
-def explain(error: Exception) -> TeleSearchError:
+def explain(error: Exception, session_file: Path) -> TeleSearchError:
     """Turn a Telegram error into something the person can act on."""
     match error:
         case TeleSearchError():
@@ -136,6 +164,10 @@ def explain(error: Exception) -> TeleSearchError:
             return TeleSearchError("That code has expired. Ask for a new one.", "expired_code")
         case ValueError() if "phone_code_hash" in str(error):
             return TeleSearchError("That code no longer works. Ask for a new one.", "expired_code")
+        case errors.SendCodeUnavailableError():
+            return TeleSearchError(
+                "Telegram cannot send another code now. Use the last code it sent, or try again later.", "no_new_code"
+            )
         case errors.PasswordHashInvalidError():
             return TeleSearchError("That password is not right. Try again.", "wrong_password")
         case errors.ApiIdInvalidError():
@@ -148,10 +180,19 @@ def explain(error: Exception) -> TeleSearchError:
             return TeleSearchError("Telegram has banned that phone number.", "wrong_phone")
         case errors.PhoneNumberFloodError() | errors.PhonePasswordFloodError():
             return TeleSearchError("Too many sign-in attempts. Wait a few hours, then try again.", "flood_wait")
-        case errors.UnauthorizedError() | errors.AuthKeyError():
-            return TeleSearchError("Telegram has signed this app out. Sign in again.", "signed_out")
-        case sqlite3.OperationalError():
+        # Not all of AuthKeyError: Telethon also puts unrelated errors in that class.
+        case errors.UnauthorizedError() | errors.AuthKeyDuplicatedError():
+            return TeleSearchError(
+                "TeleSearch is not signed in to Telegram, or the session was ended. Sign in again.", "signed_out"
+            )
+        case sqlite3.OperationalError() if "locked" in str(error):
             return TeleSearchError("TeleSearch is already running in another window. Close that one first.", "busy")
+        case sqlite3.DatabaseError():
+            return TeleSearchError(
+                f"Could not use the Telegram session file ({error}). If it is damaged, stop TeleSearch, "
+                f"delete {session_file} and sign in again.",
+                "session_file",
+            )
         case OSError():
             return TeleSearchError("Could not reach Telegram. Check your internet connection.", "offline")
     log.warning("Telegram error: %s", type(error).__name__, exc_info=error)
