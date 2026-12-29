@@ -403,11 +403,10 @@ td { padding: 9px 10px; border-top: 1px solid var(--line); vertical-align: top; 
 .setup form, .setup .done { display: grid; gap: 16px; margin-top: 24px; }
 .setup h2 { margin-bottom: 4px; }
 .setup .field { color: var(--ink); font-size: 0.9375rem; font-weight: 600; }
-.setup .field small { color: var(--muted); font-size: 0.8125rem; font-weight: 400; }
 .setup .field input { height: 42px; font-weight: 400; }
 .setup fieldset { display: grid; gap: 14px; padding: 18px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .setup legend { padding: 0 6px; font-weight: 650; }
 .setup .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
 .setup .primary { min-height: 42px; padding: 0 20px; }
-.setup .problem { margin: 16px 0 0; }
+.setup .problem, .setup #checking { margin: 16px 0 0; }
 .setup a.primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; justify-self: start; }

@@ -1,5 +1,6 @@
 """Signing in to Telegram and searching the groups of the signed-in account."""
 
+import asyncio
 import logging
 import sqlite3
 from collections.abc import AsyncIterator, Callable
@@ -19,6 +20,7 @@ from telesearch.posts import CONTACT_LINK, Post
 log = logging.getLogger(__name__)
 
 SESSION_NAME = "telegram.session"
+CONNECT_SECONDS = 30
 
 
 class TelegramSource(Protocol):
@@ -111,15 +113,25 @@ class TelethonSource:
                     receive_updates=False,
                 )
             if not self._client.is_connected():
-                await self._client.connect()
+                await self._connect()
             yield self._client
         except Exception as error:
-            if isinstance(error, errors.AuthKeyDuplicatedError):
-                # Telegram never accepts this session again, so start a new one.
+            if isinstance(error, (errors.AuthKeyDuplicatedError, errors.AuthKeyNotFound)):
+                # Telegram does not accept this session any more, so start a new one.
                 await self.close()
                 with suppress(OSError):
                     self._session_file.unlink()
             raise explain(error, self._session_file) from error
+
+    async def _connect(self) -> None:
+        """Connect, or give up: Telethon waits forever on a network that blocks Telegram."""
+        try:
+            async with asyncio.timeout(CONNECT_SECONDS):
+                await self._client.connect()
+        except (TimeoutError, asyncio.CancelledError):
+            # A half-made connection never answers, so the next try needs a new client.
+            await self.close()
+            raise
 
 
 def to_post(message: Message) -> Post:
@@ -181,7 +193,7 @@ def explain(error: Exception, session_file: Path) -> TeleSearchError:
         case errors.PhoneNumberFloodError() | errors.PhonePasswordFloodError():
             return TeleSearchError("Too many sign-in attempts. Wait a few hours, then try again.", "flood_wait")
         # Not all of AuthKeyError: Telethon also puts unrelated errors in that class.
-        case errors.UnauthorizedError() | errors.AuthKeyDuplicatedError():
+        case errors.UnauthorizedError() | errors.AuthKeyDuplicatedError() | errors.AuthKeyNotFound():
             return TeleSearchError(
                 "TeleSearch is not signed in to Telegram, or the session was ended. Sign in again.", "signed_out"
             )

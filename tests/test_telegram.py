@@ -8,6 +8,7 @@ import pytest
 from conftest import ACCOUNTS
 from telethon import TelegramClient, errors, types
 
+from telesearch import telegram
 from telesearch.config import Settings
 from telesearch.errors import TeleSearchError
 from telesearch.telegram import TelethonSource, message_link, to_post
@@ -96,6 +97,7 @@ def test_private_chats_and_empty_messages_are_ignored(tmp_path):
         (SearchClient([], errors.AuthKeyUnregisteredError(None)), "signed_out"),
         (SearchClient([], errors.FloodWaitError(None, 300)), "flood_wait"),
         (SearchClient([], errors.SessionRevokedError(None)), "signed_out"),
+        (SearchClient([], errors.AuthKeyNotFound()), "signed_out"),
         (SearchClient([], TimeoutError()), "offline"),
         (SearchClient([], errors.ChannelPrivateError(None)), "telegram"),
     ],
@@ -113,7 +115,10 @@ class RealClient(TelegramClient):
         raise self.error
 
 
-@pytest.mark.parametrize("error, kept", [(OSError(), True), (errors.AuthKeyDuplicatedError(None), False)])
+@pytest.mark.parametrize(
+    "error, kept",
+    [(OSError(), True), (errors.AuthKeyDuplicatedError(None), False), (errors.AuthKeyNotFound(), False)],
+)
 def test_session_file_after_a_problem(tmp_path, monkeypatch, error, kept):
     """Windows cannot delete an open file, so this also tests that close() lets go of it."""
     monkeypatch.setattr(RealClient, "error", error, raising=False)
@@ -128,3 +133,53 @@ def test_session_file_after_a_problem(tmp_path, monkeypatch, error, kept):
 
     asyncio.run(try_and_close())
     file.unlink(missing_ok=True)
+
+
+class SilentClient:
+    """Telegram is blocked: the connection is made, but no answer ever comes."""
+
+    connected = False
+
+    def is_connected(self):
+        return self.connected
+
+    async def connect(self):
+        self.connected = True  # Telethon says so too, although nothing works yet
+        await asyncio.Event().wait()
+
+    async def disconnect(self):
+        self.connected = False
+
+
+def test_a_network_that_never_answers(tmp_path, monkeypatch):
+    monkeypatch.setattr(telegram, "CONNECT_SECONDS", 0.01)
+    clients = []
+
+    def make_client(*arguments, **options):
+        clients.append(SilentClient())
+        return clients[-1]
+
+    async def try_twice():
+        source = TelethonSource(Settings(**ACCOUNTS), tmp_path, make_client)
+        for _ in range(2):
+            with pytest.raises(TeleSearchError) as problem:
+                await source.is_signed_in()
+            assert problem.value.code == "offline"
+
+    asyncio.run(asyncio.wait_for(try_twice(), 5))
+    assert len(clients) == 2 and not any(client.connected for client in clients)
+
+
+def test_stop_while_connecting(tmp_path):
+    client = SilentClient()
+
+    async def stop():
+        source = TelethonSource(Settings(**ACCOUNTS), tmp_path, lambda *a, **k: client)
+        connecting = asyncio.create_task(source.is_signed_in())
+        await asyncio.sleep(0.01)
+        assert client.connected
+        connecting.cancel()
+        await asyncio.wait([connecting])
+
+    asyncio.run(stop())
+    assert not client.connected

@@ -15,9 +15,10 @@ function showProblem(message) {
 }
 
 // Says which values exist. The server never sends the values themselves.
-function describeFields(fields, next) {
+function describeFields({ fields, next, problem }) {
   const complete = !Object.values(fields).includes("missing");
-  find("signed-out").hidden = !(complete && next === "accounts");
+  // With a problem, such as no internet, nobody knows if the sign-in still works.
+  find("signed-out").hidden = !(complete && next === "accounts" && !problem);
   for (const [name, place] of Object.entries(fields)) {
     const input = find("accounts").elements[name];
     input.required = place === "missing";
@@ -65,8 +66,7 @@ find("new-code").addEventListener("click", () => {
 });
 
 async function showAccounts() {
-  const { fields, next } = await api("GET", "/api/setup");
-  describeFields(fields, next);
+  describeFields(await api("GET", "/api/setup"));
   show("accounts");
 }
 for (const button of document.querySelectorAll(".back")) {
@@ -77,10 +77,12 @@ for (const button of document.querySelectorAll(".back")) {
 }
 
 try {
-  const { fields, next, problem } = await api("GET", "/api/setup");
-  describeFields(fields, next);
-  show(next); // after a reload this can be the code or the password
-  showProblem(problem?.message);
+  const status = await api("GET", "/api/setup"); // asks Telegram, so it can take a while
+  describeFields(status);
+  show(status.next); // after a reload this can be the code or the password
+  showProblem(status.problem?.message);
 } catch (error) {
   showProblem(error.message);
+} finally {
+  find("checking").hidden = true;
 }
